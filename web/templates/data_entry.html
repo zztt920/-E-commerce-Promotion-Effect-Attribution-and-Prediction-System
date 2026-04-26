@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据录入 - 电商促销分析系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f5f7fa; }
+        .sidebar { min-height: 100vh; background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%); }
+        .sidebar .nav-link { color: rgba(255,255,255,0.8); padding: 12px 20px; border-radius: 8px; margin: 4px 0; }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active { background: rgba(255,255,255,0.1); color: #fff; }
+        .form-card { background: #fff; border-radius: 12px; padding: 30px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+        .form-label { font-weight: 500; color: #333; }
+        .btn-save { padding: 10px 40px; }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- 侧边栏 -->
+            <div class="col-md-2 sidebar p-3">
+                <h5 class="text-white mb-4 px-3"><i class="fas fa-chart-line me-2"></i>促销分析系统</h5>
+                <nav class="nav flex-column">
+                    <a class="nav-link" href="/"><i class="fas fa-home me-2"></i>首页</a>
+                    <a class="nav-link active" href="/data-entry"><i class="fas fa-plus-circle me-2"></i>数据录入</a>
+                    <a class="nav-link" href="/trend"><i class="fas fa-chart-line me-2"></i>趋势分析</a>
+                    <a class="nav-link" href="/funnel"><i class="fas fa-filter me-2"></i>漏斗分析</a>
+                    <a class="nav-link" href="/records"><i class="fas fa-list me-2"></i>数据记录</a>
+                </nav>
+            </div>
+            
+            <!-- 主内容区 -->
+            <div class="col-md-10 p-4">
+                <div class="page-header d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0"><i class="fas fa-plus-circle me-2 text-primary"></i>数据录入</h4>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="form-card">
+                            <h5 class="mb-4 border-bottom pb-3">📝 录入新的数据记录</h5>
+                            
+                            <form id="dataForm">
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">日期 <span class="text-danger">*</span></label>
+                                        <input type="date" class="form-control" id="date" required>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">渠道 <span class="text-danger">*</span></label>
+                                        <select class="form-select" id="channel" required>
+                                            <option value="">请选择渠道</option>
+                                            {% for ch in channels %}
+                                            <option value="{{ ch }}">{{ ch }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                </div>
+                                
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">GMV (¥) <span class="text-danger">*</span></label>
+                                        <input type="number" class="form-control" id="gmv" placeholder="0.00" step="0.01" min="0" required>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">订单数 <span class="text-danger">*</span></label>
+                                        <input type="number" class="form-control" id="orders" placeholder="0" min="0" required>
+                                    </div>
+                                </div>
+                                
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">广告成本 (¥)</label>
+                                        <input type="number" class="form-control" id="cost" placeholder="0.00" step="0.01" min="0">
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">曝光量</label>
+                                        <input type="number" class="form-control" id="impressions" placeholder="0" min="0">
+                                    </div>
+                                </div>
+                                
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">点击量</label>
+                                        <input type="number" class="form-control" id="clicks" placeholder="0" min="0">
+                                    </div>
+                                </div>
+                                
+                                <div class="text-end mt-4">
+                                    <button type="button" class="btn btn-secondary me-2" onclick="resetForm()">
+                                        <i class="fas fa-undo me-1"></i>重置
+                                    </button>
+                                    <button type="submit" class="btn btn-primary btn-save">
+                                        <i class="fas fa-save me-1"></i>保存数据
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-4">
+                        <div class="form-card mb-4">
+                            <h5 class="mb-3">💡 快速输入</h5>
+                            <p class="text-muted small">使用下方按钮快速填充示例数据：</p>
+                            <div class="d-grid gap-2">
+                                <button class="btn btn-outline-primary" onclick="fillSample('search')">
+                                    <i class="fas fa-search me-2"></i>搜索广告
+                                </button>
+                                <button class="btn btn-outline-info" onclick="fillSample('feed')">
+                                    <i class="fas fa-stream me-2"></i>信息流广告
+                                </button>
+                                <button class="btn btn-outline-success" onclick="fillSample('social')">
+                                    <i class="fas fa-share-alt me-2"></i>社交媒体
+                                </button>
+                                <button class="btn btn-outline-warning" onclick="fillSample('email')">
+                                    <i class="fas fa-envelope me-2"></i>邮件营销
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="form-card">
+                            <h5 class="mb-3">📊 今日数据概览</h5>
+                            <div id="todayStats">
+                                <p class="text-muted">暂无数据</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 设置默认日期为今天
+        document.getElementById('date').valueAsDate = new Date();
+        
+        // 表单提交
+        document.getElementById('dataForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const data = {
+                date: document.getElementById('date').value,
+                channel: document.getElementById('channel').value,
+                gmv: parseFloat(document.getElementById('gmv').value) || 0,
+                orders: parseInt(document.getElementById('orders').value) || 0,
+                cost: parseFloat(document.getElementById('cost').value) || 0,
+                impressions: parseInt(document.getElementById('impressions').value) || 0,
+                clicks: parseInt(document.getElementById('clicks').value) || 0
+            };
+            
+            fetch('/api/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            })
+            .then(r => r.json())
+            .then(res => {
+                if(res.success) {
+                    alert('数据保存成功！');
+                    resetForm();
+                } else {
+                    alert('保存失败: ' + res.message);
+                }
+            });
+        });
+        
+        // 重置表单
+        function resetForm() {
+            document.getElementById('dataForm').reset();
+            document.getElementById('date').valueAsDate = new Date();
+        }
+        
+        // 填充示例数据
+        function fillSample(type) {
+            const samples = {
+                search: { channel: '搜索广告', gmv: 15000, orders: 120, cost: 3000, impressions: 10000, clicks: 400 },
+                feed: { channel: '信息流广告', gmv: 12000, orders: 95, cost: 2500, impressions: 15000, clicks: 300 },
+                social: { channel: '社交媒体', gmv: 8000, orders: 65, cost: 1500, impressions: 8000, clicks: 120 },
+                email: { channel: '邮件营销', gmv: 5000, orders: 45, cost: 800, impressions: 3000, clicks: 90 }
+            };
+            
+            const s = samples[type];
+            document.getElementById('channel').value = s.channel;
+            document.getElementById('gmv').value = s.gmv;
+            document.getElementById('orders').value = s.orders;
+            document.getElementById('cost').value = s.cost;
+            document.getElementById('impressions').value = s.impressions;
+            document.getElementById('clicks').value = s.clicks;
+        }
+    </script>
+</body>
+</html>

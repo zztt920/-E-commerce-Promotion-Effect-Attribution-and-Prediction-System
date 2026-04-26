@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>漏斗分析 - 电商促销分析系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f5f7fa; }
+        .sidebar { min-height: 100vh; background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%); }
+        .sidebar .nav-link { color: rgba(255,255,255,0.8); padding: 12px 20px; border-radius: 8px; margin: 4px 0; }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active { background: rgba(255,255,255,0.1); color: #fff; }
+        .chart-container { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+        .funnel-stage { padding: 20px; margin: 10px 0; border-radius: 8px; text-align: center; color: #fff; }
+        .stage-exposure { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .stage-click { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+        .stage-cart { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+        .stage-payment { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- 侧边栏 -->
+            <div class="col-md-2 sidebar p-3">
+                <h5 class="text-white mb-4 px-3"><i class="fas fa-chart-line me-2"></i>促销分析系统</h5>
+                <nav class="nav flex-column">
+                    <a class="nav-link" href="/"><i class="fas fa-home me-2"></i>首页</a>
+                    <a class="nav-link" href="/data-entry"><i class="fas fa-plus-circle me-2"></i>数据录入</a>
+                    <a class="nav-link" href="/trend"><i class="fas fa-chart-line me-2"></i>趋势分析</a>
+                    <a class="nav-link active" href="/funnel"><i class="fas fa-filter me-2"></i>漏斗分析</a>
+                    <a class="nav-link" href="/records"><i class="fas fa-list me-2"></i>数据记录</a>
+                </nav>
+            </div>
+            
+            <!-- 主内容区 -->
+            <div class="col-md-10 p-4">
+                <div class="page-header d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0"><i class="fas fa-filter me-2 text-primary"></i>转化漏斗分析</h4>
+                </div>
+                
+                <!-- 漏斗可视化 -->
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <div class="chart-container">
+                            <h5 class="mb-3"><i class="fas fa-chart-pie me-2"></i>转化漏斗</h5>
+                            <div id="funnelChart" style="height: 450px;"></div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="chart-container">
+                            <h5 class="mb-3"><i class="fas fa-percentage me-2"></i>转化率</h5>
+                            <div id="conversionChart" style="height: 450px;"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 漏斗阶段详情 -->
+                <div class="row">
+                    {% for stage in funnel_data %}
+                    <div class="col-md-3">
+                        <div class="funnel-stage {% if stage.stage == '曝光' %}stage-exposure{% elif stage.stage == '点击' %}stage-click{% elif stage.stage == '加购' %}stage-cart{% else %}stage-payment{% endif %}">
+                            <h4>{{ stage.stage }}</h4>
+                            <h2 class="my-3">{{ "{:,}".format(stage.count) }}</h2>
+                            <p class="mb-0">用户数</p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                <!-- 漏斗指标表 -->
+                <div class="row mt-4">
+                    <div class="col-12">
+                        <div class="chart-container">
+                            <h5 class="mb-3"><i class="fas fa-table me-2"></i>漏斗指标详情</h5>
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>阶段</th>
+                                        <th class="text-end">用户数</th>
+                                        <th class="text-end">阶段转化率</th>
+                                        <th class="text-end">总体转化率</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="funnelTable">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 获取漏斗数据
+        fetch('/api/funnel')
+            .then(r => r.json())
+            .then(data => {
+                const stages = data.map(d => d.stage);
+                const counts = data.map(d => d.count);
+                
+                // 计算转化率
+                const conversionRates = [];
+                let totalConv = 1;
+                for (let i = 0; i < counts.length; i++) {
+                    if (i === 0) {
+                        conversionRates.push(100);
+                    } else {
+                        const rate = (counts[i] / counts[i-1] * 100).toFixed(1);
+                        conversionRates.push(rate);
+                        totalConv *= counts[i] / counts[i-1];
+                    }
+                }
+                
+                // 漏斗图
+                const funnelChart = echarts.init(document.getElementById('funnelChart'));
+                funnelChart.setOption({
+                    tooltip: { trigger: 'item' },
+                    series: [{
+                        type: 'funnel',
+                        left: '10%',
+                        top: 10,
+                        bottom: 10,
+                        width: '80%',
+                        min: 0,
+                        max: counts[0],
+                        minSize: '0%',
+                        maxSize: '100%',
+                        sort: 'descending',
+                        gap: 2,
+                        label: { show: true, position: 'inside' },
+                        labelLine: { length: 10, lineStyle: { width: 1, type: 'solid' } },
+                        itemStyle: { borderColor: '#fff', borderWidth: 1 },
+                        data: data.map((d, i) => ({
+                            name: d.stage,
+                            value: d.count,
+                            itemStyle: { color: ['#667eea', '#f093fb', '#4facfe', '#43e97b'][i] }
+                        }))
+                    }]
+                });
+                
+                // 转化率图
+                const convChart = echarts.init(document.getElementById('conversionChart'));
+                convChart.setOption({
+                    tooltip: { trigger: 'axis' },
+                    xAxis: { type: 'category', data: stages },
+                    yAxis: { type: 'value', name: '转化率 (%)' },
+                    series: [{
+                        data: conversionRates,
+                        type: 'bar',
+                        itemStyle: { color: '#3498db' },
+                        label: { show: true, position: 'top', formatter: '{c}%' }
+                    }]
+                });
+                
+                // 填充表格
+                let tableHtml = '';
+                let overallRate = 100;
+                for (let i = 0; i < data.length; i++) {
+                    overallRate = overallRate * (counts[i] / counts[0]);
+                    tableHtml += `<tr>
+                        <td>${data[i].stage}</td>
+                        <td class="text-end">${data[i].count.toLocaleString()}</td>
+                        <td class="text-end">${i === 0 ? '-' : conversionRates[i] + '%'}</td>
+                        <td class="text-end">${(overallRate * 100).toFixed(2)}%</td>
+                    </tr>`;
+                }
+                document.getElementById('funnelTable').innerHTML = tableHtml;
+            });
+    </script>
+</body>
+</html>

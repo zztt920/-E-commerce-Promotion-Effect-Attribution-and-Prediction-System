@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据记录 - 电商促销分析系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f5f7fa; }
+        .sidebar { min-height: 100vh; background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%); }
+        .sidebar .nav-link { color: rgba(255,255,255,0.8); padding: 12px 20px; border-radius: 8px; margin: 4px 0; }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active { background: rgba(255,255,255,0.1); color: #fff; }
+        .table-card { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- 侧边栏 -->
+            <div class="col-md-2 sidebar p-3">
+                <h5 class="text-white mb-4 px-3"><i class="fas fa-chart-line me-2"></i>促销分析系统</h5>
+                <nav class="nav flex-column">
+                    <a class="nav-link" href="/"><i class="fas fa-home me-2"></i>首页</a>
+                    <a class="nav-link" href="/data-entry"><i class="fas fa-plus-circle me-2"></i>数据录入</a>
+                    <a class="nav-link" href="/trend"><i class="fas fa-chart-line me-2"></i>趋势分析</a>
+                    <a class="nav-link" href="/funnel"><i class="fas fa-filter me-2"></i>漏斗分析</a>
+                    <a class="nav-link active" href="/records"><i class="fas fa-list me-2"></i>数据记录</a>
+                </nav>
+            </div>
+            
+            <!-- 主内容区 -->
+            <div class="col-md-10 p-4">
+                <div class="page-header d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0"><i class="fas fa-list me-2 text-primary"></i>数据记录历史</h4>
+                    <div>
+                        <button class="btn btn-success" onclick="exportData()">
+                            <i class="fas fa-download me-1"></i>导出CSV
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- 筛选条件 -->
+                <div class="row mb-4">
+                    <div class="col-md-12">
+                        <div class="table-card p-3">
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <label class="form-label">开始日期</label>
+                                    <input type="date" class="form-control" id="startDate">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">结束日期</label>
+                                    <input type="date" class="form-control" id="endDate">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">渠道</label>
+                                    <select class="form-select" id="filterChannel">
+                                        <option value="">全部渠道</option>
+                                        <option value="搜索广告">搜索广告</option>
+                                        <option value="信息流广告">信息流广告</option>
+                                        <option value="社交媒体">社交媒体</option>
+                                        <option value="邮件营销">邮件营销</option>
+                                        <option value="KOL合作">KOL合作</option>
+                                        <option value="自然流量">自然流量</option>
+                                        <option value="联盟营销">联盟营销</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">&nbsp;</label>
+                                    <button class="btn btn-primary w-100" onclick="filterRecords()">
+                                        <i class="fas fa-search me-1"></i>查询
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 数据表格 -->
+                <div class="row">
+                    <div class="col-12">
+                        <div class="table-card">
+                            <div class="table-responsive">
+                                <table class="table table-hover mb-0" id="recordsTable">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>日期</th>
+                                            <th>渠道</th>
+                                            <th class="text-end">GMV (¥)</th>
+                                            <th class="text-end">订单数</th>
+                                            <th class="text-end">成本 (¥)</th>
+                                            <th class="text-end">曝光量</th>
+                                            <th class="text-end">点击量</th>
+                                            <th class="text-end">CTR</th>
+                                            <th class="text-end">ROI</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="recordsBody">
+                                        {% for r in records %}
+                                        <tr>
+                                            <td>{{ r.date }}</td>
+                                            <td>{{ r.channel }}</td>
+                                            <td class="text-end">{{ "%.2f"|format(r.gmv) }}</td>
+                                            <td class="text-end">{{ r.orders }}</td>
+                                            <td class="text-end">{{ "%.2f"|format(r.cost) }}</td>
+                                            <td class="text-end">{{ r.impressions }}</td>
+                                            <td class="text-end">{{ r.clicks }}</td>
+                                            <td class="text-end">{{ "%.2f"|format(r.clicks / r.impressions * 100) if r.impressions > 0 else 0 }}%</td>
+                                            <td class="text-end {% if (r.gmv - r.cost) / r.cost * 100 > 0 %}text-success{% else %}text-danger{% endif %}">
+                                                {{ "%.1f"|format((r.gmv - r.cost) / r.cost * 100) if r.cost > 0 else 0 }}%
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {% if not records %}
+                            <div class="text-center py-5">
+                                <i class="fas fa-inbox text-muted" style="font-size: 48px;"></i>
+                                <p class="text-muted mt-3">暂无数据记录</p>
+                                <a href="/data-entry" class="btn btn-primary">去录入数据</a>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 筛选记录
+        function filterRecords() {
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            const channel = document.getElementById('filterChannel').value;
+            
+            // 简单筛选（实际应该调用API）
+            let rows = document.querySelectorAll('#recordsBody tr');
+            rows.forEach(row => {
+                let show = true;
+                const date = row.cells[0].textContent;
+                const ch = row.cells[1].textContent;
+                
+                if (startDate && date < startDate) show = false;
+                if (endDate && date > endDate) show = false;
+                if (channel && ch !== channel) show = false;
+                
+                row.style.display = show ? '' : 'none';
+            });
+        }
+        
+        // 导出数据
+        function exportData() {
+            fetch('/api/export')
+                .then(r => r.json())
+                .then(data => {
+                    if(data.success) {
+                        alert('数据导出成功！文件路径: ' + data.path);
+                        // 触发下载
+                        window.location.href = '/download?file=' + data.path;
+                    } else {
+                        alert('导出失败: ' + data.message);
+                    }
+                });
+        }
+    </script>
+</body>
+</html>
